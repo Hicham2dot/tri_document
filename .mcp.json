@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "tri-documents": {
+      "command": ".venv/bin/python",
+      "args": ["-m", "tri_documents.mcp_serveur"]
+    }
+  }
+}

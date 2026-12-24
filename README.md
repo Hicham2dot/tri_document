@@ -8,9 +8,11 @@ Livrer en deux jours un prototype fonctionnel sur de vrais documents, utilisable
 
 ## Fonctionnement
 
-1. Un PDF est déposé dans un dossier de dépôt (Google Drive).
+n8n orchestre la chaîne ; un petit service Python local fait l'analyse (étapes 2 à 4).
+
+1. Un PDF est déposé dans un dossier de dépôt (Google Drive) ; n8n le détecte et le transmet au service.
 2. Le texte est extrait : bibliothèque `pypdf` pour les PDF natifs, Tesseract (OCR) en repli pour les scans.
-3. Un appel à un LLM (API OpenAI ou Claude) classe le document et extrait les champs clés, sous forme de JSON strict.
+3. Un LLM local (Qwen, via Ollama) classe le document et extrait les champs clés, sous forme de JSON strict.
 4. Le JSON est validé par un schéma. Si la confiance est faible ou si un champ clé manque, le document part dans « À vérifier ».
 5. Sinon, le fichier est renommé selon la règle `AAAA-MM-JJ_Émetteur_Type_Référence.pdf` et déplacé dans `Dossier/Année/Type/`.
 6. Chaque traitement est journalisé dans Google Sheets.
@@ -28,73 +30,87 @@ Livrer en deux jours un prototype fonctionnel sur de vrais documents, utilisable
 ## Architecture
 
 ```
-Drive (dépôt) ─► Déclencheur (n8n ou script Python)
+Drive (dépôt) ─► Déclencheur (n8n)
                     │
                     ▼
-            Extraction du texte (pypdf / Tesseract)
+            Service Python : extraction du texte (pypdf / Tesseract)
                     │
                     ▼
-            Classification et extraction (API LLM, JSON strict)
+            Service Python : classification et extraction (Qwen local, JSON strict)
                     │
                     ▼
-            Validation du schéma et des règles
+            Service Python : validation du schéma et des règles
               │                         │
               ▼                         ▼
-    Renommage et rangement        File « À vérifier »
+    Renommage et rangement        File « À vérifier »      (n8n)
               │                         │
               └──────────┬──────────────┘
                          ▼
-                 Journal (Google Sheets)
+                 Journal (Google Sheets)      (n8n)
 ```
 
 ## Stack
 
 | Brique | Choix |
 |---|---|
-| Déclenchement | n8n ou script Python |
+| Orchestration | n8n (déclencheur, Drive, Sheets) |
+| Service d'analyse | Python, FastAPI |
 | Extraction | pypdf, Tesseract |
-| Classification | API LLM avec sortie JSON |
-| Validation | Schéma JSON (Pydantic en Python, ou nœud de contrôle dans n8n) |
+| Classification | Qwen (`qwen3:4b-instruct`) en local via Ollama, sortie JSON |
+| Validation | Schéma JSON (Pydantic) |
 | Stockage | Google Drive |
 | Journal | Google Sheets |
 | Versionnage | Git |
-| Déploiement local | Docker (optionnel) |
+| Déploiement local | Docker Compose (n8n et service d'analyse) |
 
 ## Installation
 
-Prérequis : Python 3.11 ou plus, Tesseract installé sur la machine, une clé d'API LLM, un compte Google avec accès au dossier de dépôt.
+Prérequis : Docker avec Compose, Python 3.11 ou plus (tests et évaluation), Ollama avec le modèle `qwen3:4b-instruct` (`ollama pull qwen3:4b-instruct`), un compte Google avec accès au dossier de dépôt.
 
 ```bash
 git clone <url-du-depot>
 cd tri-documents
 python -m venv .venv
 source .venv/bin/activate        # Windows : .venv\Scripts\activate
-pip install -r requirements.txt
-cp .env.example .env             # puis renseigner les clés
+pip install -r requirements-dev.txt
+cp .env.example .env
+docker compose up -d
 ```
+
+Tesseract est fourni par l'image du service. n8n est ensuite accessible sur `http://localhost:5678`.
 
 ## Configuration
 
 Les variables d'environnement sont définies dans `.env` :
 
 ```
-LLM_PROVIDER=openai
-LLM_API_KEY=...
-DRIVE_FOLDER_ID_DEPOT=...
-DRIVE_FOLDER_ID_RANGEMENT=...
-SHEET_ID_JOURNAL=...
+OLLAMA_HOST=http://localhost:11434
+LLM_MODEL=qwen3:4b-instruct
 SEUIL_CONFIANCE=0.8
 ```
 
-Ne jamais committer `.env`.
+Ne jamais committer `.env`. Les identifiants Google, les dossiers Drive et la feuille de journal se règlent dans n8n.
 
 ## Utilisation
 
-```bash
-python -m tri_documents.run --source ./exemples/
-```
+Dans n8n : importer `workflows/tri_documents.json`, puis :
 
-Ou, avec n8n : importer le workflow fourni dans `workflows/tri_documents.json` et activer le déclencheur Drive.
+1. Relier les identifiants Google aux nœuds Google Drive et Google Sheets.
+2. Choisir le dossier de dépôt dans le nœud « Nouveau PDF ».
+3. Renseigner les identifiants des dossiers « Rangement » et « À vérifier » et de la feuille dans le nœud « Réglages ». La feuille contient un onglet `Journal`.
+4. Activer le workflow.
+
+Un fichier est pris en compte s'il est créé dans le dossier de dépôt ; un ancien fichier déplacé vers ce dossier peut ne pas être détecté.
+
+## Serveur MCP (facultatif)
+
+`tri_documents/mcp_serveur.py` permet à Claude Code de consulter et de corriger le tri : état, liste des fichiers, analyse, rangement après validation, dépôt d'un PDF, lecture du journal. Il est déclaré dans `.mcp.json`.
+
+1. Dans Google Cloud, activer les API Drive et Sheets et créer un identifiant OAuth « Application de bureau ». Enregistrer le fichier JSON sous `secrets/client_google.json`.
+2. Renseigner `ID_DEPOT`, `ID_RANGEMENT`, `ID_A_VERIFIER` et `ID_JOURNAL` dans `.env`. La première ligne de l'onglet `Journal` contient les en-têtes.
+3. Lancer `.venv/bin/python -m tri_documents.mcp_serveur --connexion` et autoriser l'accès dans le navigateur.
+
+Les noms de fichiers et les champs extraits renvoyés par ces outils sont transmis à Claude ; le texte complet des documents ne l'est pas. Le workflow n8n n'utilise pas ce serveur.
 
 ## Schéma de sortie
 
@@ -113,6 +129,7 @@ Ou, avec n8n : importer le workflow fourni dans `workflows/tri_documents.json` e
 ## Tests
 
 ```bash
+pip install -r requirements-dev.txt
 pytest tests/
 ```
 
@@ -129,9 +146,9 @@ Le rapport indique la précision par type de document et la part des documents e
 ## Sécurité et données personnelles
 
 - Anonymiser les jeux de test avant tout partage.
-- Choisir une API LLM qui n'entraîne pas sur les données envoyées.
+- Classer avec un LLM local : le texte des documents n'est envoyé à aucune API LLM externe.
 - Limiter le texte envoyé au strict nécessaire.
-- Garder les clés dans les variables d'environnement, jamais dans le code.
+- Garder les secrets dans `.env` ou dans les identifiants n8n, jamais dans le code ni dans le workflow exporté.
 - Ne renommer jamais un fichier si un champ clé est vide.
 
 ## Indicateurs de suivi

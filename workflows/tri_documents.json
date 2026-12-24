@@ -1,0 +1,986 @@
+{
+  "id": "triDocuments0001",
+  "name": "Tri de documents",
+  "nodes": [
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "triggerOn": "specificFolder",
+        "folderToWatch": {
+          "__rl": true,
+          "mode": "id",
+          "value": "ID_DOSSIER_DEPOT"
+        },
+        "event": "fileCreated",
+        "options": {}
+      },
+      "id": "db617287-9914-51f0-b13d-99c8d383bd6b",
+      "name": "Nouveau PDF",
+      "type": "n8n-nodes-base.googleDriveTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "id_rangement",
+              "name": "id_rangement",
+              "value": "ID_DOSSIER_RANGEMENT",
+              "type": "string"
+            },
+            {
+              "id": "id_a_verifier",
+              "name": "id_a_verifier",
+              "value": "ID_DOSSIER_A_VERIFIER",
+              "type": "string"
+            },
+            {
+              "id": "id_journal",
+              "name": "id_journal",
+              "value": "ID_GOOGLE_SHEETS",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "784e1cbc-5b94-53b5-8f41-c09c8b6388a9",
+      "name": "Réglages",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        200,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "0d9d8c31-1e82-5cda-960d-d30d711a0968",
+      "name": "Un par un",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        400,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "file",
+        "operation": "download",
+        "fileId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $json.id }}"
+        },
+        "options": {
+          "fileName": "={{ $json.name }}"
+        }
+      },
+      "id": "0bd9286b-954e-52f3-8f71-c71c5d6e2640",
+      "name": "Télécharger",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        620,
+        0
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:8000/analyser",
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "parameterType": "formBinaryData",
+              "name": "fichier",
+              "inputDataFieldName": "data"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 600000
+        }
+      },
+      "id": "f7c3eac5-1bab-5e29-83d0-bfd1647cac92",
+      "name": "Analyser",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        840,
+        0
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.statut }}",
+              "rightValue": "range",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "c4f24c6b-2e92-5246-b6a0-e6a2d0a22f42",
+      "name": "À ranger ?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1060,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "fileFolder",
+        "operation": "search",
+        "searchMethod": "query",
+        "queryString": "=name = '{{ $json.dossier.split('/')[0] }}' and '{{ $('Réglages').first().json.id_rangement }}' in parents and mimeType = 'application/vnd.google-apps.folder' and trashed = false",
+        "limit": 1,
+        "filter": {},
+        "options": {}
+      },
+      "id": "232410e8-b236-5b4d-9718-2c7063dd123d",
+      "name": "Chercher année",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        1280,
+        -200
+      ],
+      "alwaysOutputData": true,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.id }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "e17c3a61-2845-5a9b-83b0-b63abb890d85",
+      "name": "Année existe ?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1500,
+        -200
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "folder",
+        "operation": "create",
+        "name": "={{ $('Analyser').first().json.dossier.split('/')[0] }}",
+        "driveId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "My Drive"
+        },
+        "folderId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Réglages').first().json.id_rangement }}"
+        },
+        "options": {}
+      },
+      "id": "c72ffb5f-fd8b-5c0c-ae37-9a020d6fdd46",
+      "name": "Créer année",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        1700,
+        -80
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={{ { id: $json.id } }}",
+        "options": {}
+      },
+      "id": "e34fbb9c-ba94-5175-8fed-e066ea301ef0",
+      "name": "Dossier année",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1900,
+        -200
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "fileFolder",
+        "operation": "search",
+        "searchMethod": "query",
+        "queryString": "=name = '{{ $('Analyser').first().json.dossier.split('/')[1] }}' and '{{ $json.id }}' in parents and mimeType = 'application/vnd.google-apps.folder' and trashed = false",
+        "limit": 1,
+        "filter": {},
+        "options": {}
+      },
+      "id": "7df6f2e8-467c-51a2-a44e-339163fc62f4",
+      "name": "Chercher type",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        2100,
+        -200
+      ],
+      "alwaysOutputData": true,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.id }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "5e3d0158-7e29-5f3d-a004-d2c8249f86f5",
+      "name": "Type existe ?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2300,
+        -200
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "folder",
+        "operation": "create",
+        "name": "={{ $('Analyser').first().json.dossier.split('/')[1] }}",
+        "driveId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "My Drive"
+        },
+        "folderId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Dossier année').first().json.id }}"
+        },
+        "options": {}
+      },
+      "id": "175203a8-2f27-5a47-8aae-06fd2bd62075",
+      "name": "Créer type",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        2500,
+        -80
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={{ { id: $json.id } }}",
+        "options": {}
+      },
+      "id": "53bd3be3-16d8-558e-aed9-50e16862b4fd",
+      "name": "Dossier cible",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2700,
+        -200
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "fileFolder",
+        "operation": "search",
+        "searchMethod": "query",
+        "queryString": "=name = '{{ $('Analyser').first().json.nom.replace(/'/g, \"\\\\'\") }}' and '{{ $json.id }}' in parents and trashed = false",
+        "limit": 1,
+        "filter": {},
+        "options": {}
+      },
+      "id": "7d531bca-dd87-519a-accc-5d5147b9e02c",
+      "name": "Chercher doublon",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        2900,
+        -200
+      ],
+      "alwaysOutputData": true,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.id }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "a190ed5b-d76a-53d0-925b-80140ed1a3f0",
+      "name": "Doublon ?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        3100,
+        -200
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={{ { ...$('Analyser').first().json, statut: 'a_verifier', motif: 'un fichier du même nom est déjà rangé' } }}",
+        "options": {}
+      },
+      "id": "048f0fb3-65ce-54f0-a759-b89769457644",
+      "name": "Motif doublon",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        3300,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "file",
+        "operation": "move",
+        "fileId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Un par un').first().json.id }}"
+        },
+        "driveId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "My Drive"
+        },
+        "folderId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Dossier cible').first().json.id }}"
+        }
+      },
+      "id": "ede27329-2303-5e23-9079-52af0474e2f7",
+      "name": "Ranger",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        3300,
+        -200
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "resource": "file",
+        "operation": "update",
+        "fileId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Un par un').first().json.id }}"
+        },
+        "newUpdatedFileName": "={{ $('Analyser').first().json.nom }}",
+        "options": {}
+      },
+      "id": "a5c1f243-d126-5527-bee7-7c5c9a7e2342",
+      "name": "Renommer",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        3500,
+        -200
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={{ { statut: 'a_verifier', motif: 'erreur technique : ' + ($json.error?.message ?? $json.error ?? 'inconnue') } }}",
+        "options": {}
+      },
+      "id": "03dbd75b-6fc8-501d-bd87-27aca6633c79",
+      "name": "Erreur technique",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2700,
+        420
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={{ $json }}",
+        "options": {}
+      },
+      "id": "6f46bde6-f2fa-5230-be7a-e984db812c42",
+      "name": "Fiche à vérifier",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        3500,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "file",
+        "operation": "move",
+        "fileId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Un par un').first().json.id }}"
+        },
+        "driveId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "My Drive"
+        },
+        "folderId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Réglages').first().json.id_a_verifier }}"
+        }
+      },
+      "id": "df6d0fc5-0a69-5fbb-85d3-e0eca94a7c6f",
+      "name": "Mettre à vérifier",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        3700,
+        260
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={{ { traite_le: $now.toFormat('yyyy-MM-dd HH:mm:ss'), nom_origine: $('Un par un').first().json.name, statut: 'range', motif: '', nom: $('Analyser').first().json.nom, dossier: $('Analyser').first().json.dossier, type: $('Analyser').first().json.type ?? '', date: $('Analyser').first().json.date ?? '', emetteur: $('Analyser').first().json.emetteur ?? '', destinataire: $('Analyser').first().json.destinataire ?? '', reference: $('Analyser').first().json.reference ?? '', echeance: $('Analyser').first().json.echeance ?? '', confiance: $('Analyser').first().json.confiance ?? '', id_fichier: $('Un par un').first().json.id } }}",
+        "options": {}
+      },
+      "id": "862f436e-d32e-5438-b7d0-5efd9db26005",
+      "name": "Ligne rangée",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        3900,
+        -200
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={{ { traite_le: $now.toFormat('yyyy-MM-dd HH:mm:ss'), nom_origine: $('Un par un').first().json.name, statut: 'a_verifier', motif: $('Fiche à vérifier').first().json.motif + ($json.error ? ' ; déplacement impossible' : ''), nom: $('Un par un').first().json.name, dossier: 'À vérifier', type: $('Fiche à vérifier').first().json.type ?? '', date: $('Fiche à vérifier').first().json.date ?? '', emetteur: $('Fiche à vérifier').first().json.emetteur ?? '', destinataire: $('Fiche à vérifier').first().json.destinataire ?? '', reference: $('Fiche à vérifier').first().json.reference ?? '', echeance: $('Fiche à vérifier').first().json.echeance ?? '', confiance: $('Fiche à vérifier').first().json.confiance ?? '', id_fichier: $('Un par un').first().json.id } }}",
+        "options": {}
+      },
+      "id": "2015fedd-7854-5b3e-a90b-624492a599d7",
+      "name": "Ligne à vérifier",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        3900,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Réglages').first().json.id_journal }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Journal"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": []
+        },
+        "options": {
+          "cellFormat": "RAW"
+        }
+      },
+      "id": "baf5b020-ae7d-5dc4-801a-13995ce1b466",
+      "name": "Journal",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        4120,
+        0
+      ],
+      "retryOnFail": true,
+      "maxTries": 5,
+      "waitBetweenTries": 5000
+    }
+  ],
+  "connections": {
+    "Nouveau PDF": {
+      "main": [
+        [
+          {
+            "node": "Réglages",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Réglages": {
+      "main": [
+        [
+          {
+            "node": "Un par un",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Télécharger": {
+      "main": [
+        [
+          {
+            "node": "Analyser",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Erreur technique",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Analyser": {
+      "main": [
+        [
+          {
+            "node": "À ranger ?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Erreur technique",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "À ranger ?": {
+      "main": [
+        [
+          {
+            "node": "Chercher année",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Fiche à vérifier",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Chercher année": {
+      "main": [
+        [
+          {
+            "node": "Année existe ?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Erreur technique",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Année existe ?": {
+      "main": [
+        [
+          {
+            "node": "Dossier année",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Créer année",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Créer année": {
+      "main": [
+        [
+          {
+            "node": "Dossier année",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Erreur technique",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Dossier année": {
+      "main": [
+        [
+          {
+            "node": "Chercher type",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Chercher type": {
+      "main": [
+        [
+          {
+            "node": "Type existe ?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Erreur technique",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Type existe ?": {
+      "main": [
+        [
+          {
+            "node": "Dossier cible",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Créer type",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Créer type": {
+      "main": [
+        [
+          {
+            "node": "Dossier cible",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Erreur technique",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Dossier cible": {
+      "main": [
+        [
+          {
+            "node": "Chercher doublon",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Chercher doublon": {
+      "main": [
+        [
+          {
+            "node": "Doublon ?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Erreur technique",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Doublon ?": {
+      "main": [
+        [
+          {
+            "node": "Motif doublon",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Ranger",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ranger": {
+      "main": [
+        [
+          {
+            "node": "Renommer",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Erreur technique",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Renommer": {
+      "main": [
+        [
+          {
+            "node": "Ligne rangée",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Erreur technique",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Motif doublon": {
+      "main": [
+        [
+          {
+            "node": "Fiche à vérifier",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Erreur technique": {
+      "main": [
+        [
+          {
+            "node": "Fiche à vérifier",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fiche à vérifier": {
+      "main": [
+        [
+          {
+            "node": "Mettre à vérifier",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mettre à vérifier": {
+      "main": [
+        [
+          {
+            "node": "Ligne à vérifier",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ligne rangée": {
+      "main": [
+        [
+          {
+            "node": "Journal",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ligne à vérifier": {
+      "main": [
+        [
+          {
+            "node": "Journal",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Journal": {
+      "main": [
+        [
+          {
+            "node": "Un par un",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Un par un": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Télécharger",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Europe/Paris"
+  }
+}
